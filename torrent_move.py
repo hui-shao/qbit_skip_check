@@ -13,6 +13,7 @@ import qbittorrentapi
 from packaging.version import Version
 
 from utils.avalon import Avalon
+from utils.qbittorrent import torrent_add_succeeded
 
 dotenv.load_dotenv()
 
@@ -30,8 +31,15 @@ def qb_login(host: str, port: int, username: str, password: str) -> qbittorrenta
     try:
         qbc.auth_log_in()
     except qbittorrentapi.LoginFailed as e:
-        Avalon.error(e)
-        exit(1)
+        detail = str(e).strip() or "qBittorrent 未接受登录凭据，且客户端未提供更具体原因。"
+        Avalon.error(
+            f"{detail} 请检查 Web UI 地址、端口、用户名和密码，并确认登录失败未触发 IP 封禁。"
+        )
+        sys.exit(1)
+    except qbittorrentapi.APIConnectionError as e:
+        detail = str(e).strip() or "客户端未提供更具体原因。"
+        Avalon.error(f"无法连接到 qBittorrent Web UI：{detail} 请检查地址、端口及 Web UI 状态。")
+        sys.exit(1)
     return qbc
 
 
@@ -165,7 +173,7 @@ def set_new_path():
                     download_limit=torrent['dl_limit']
                 )  # 重新添加种子
 
-                if "OK" in res.upper():
+                if torrent_add_succeeded(res):
                     Avalon.info(f"种子：{torrent['name']} 处理成功！ Hash：{torrent['hash']}")
                     os.remove(f"./temp/{torrent_filename}")  # 删除种子文件
 
